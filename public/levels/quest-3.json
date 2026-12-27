@@ -1,0 +1,12 @@
+{
+  "id": "quest-3",
+  "name": "Quest 3: Forty Friends",
+  "description": "Forty dogs across half the park. Keep moving.",
+  "dogs": 40,
+  "timeLimit": 330,
+  "spread": 0.55,
+  "wanderRadius": 1.5,
+  "dogSpeed": 1.2,
+  "tapsToPet": 3,
+  "coins": 40
+}

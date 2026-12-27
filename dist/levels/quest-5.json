@@ -1,0 +1,12 @@
+{
+  "id": "quest-5",
+  "name": "Quest 5: Every Dog",
+  "description": "Seventy dogs, the whole park. Run!",
+  "dogs": 70,
+  "timeLimit": 480,
+  "spread": 1,
+  "wanderRadius": 1.7,
+  "dogSpeed": 1.6,
+  "tapsToPet": 3,
+  "coins": 60
+}

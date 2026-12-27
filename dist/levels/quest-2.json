@@ -1,0 +1,12 @@
+{
+  "id": "quest-2",
+  "name": "Quest 2: Twenty Tails",
+  "description": "Twenty dogs spread over a corner of the park.",
+  "dogs": 20,
+  "timeLimit": 210,
+  "spread": 0.3,
+  "wanderRadius": 1.4,
+  "dogSpeed": 1,
+  "tapsToPet": 3,
+  "coins": 30
+}

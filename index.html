@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pet Every Dog! A pixel dog park game</title>
+<meta name="description" content="Run around a pixel art dog park and pet every dog before the timer runs out. Five quests, from 10 dogs to 70.">
+<meta property="og:title" content="Pet Every Dog!">
+<meta property="og:description" content="Run around a pixel art dog park and pet every dog before the timer runs out.">
+<meta property="og:image" content="cover.webp">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#9fd8f5">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./assets/game.css">
+</head>
+<body data-mode="menu">
+<canvas id="game" tabindex="-1" aria-label="The dog park"></canvas>
+
+<main id="menu" class="screen">
+  <div class="panel menu-panel">
+    <h1 class="title">Pet Every Dog!</h1>
+    <p class="lede">Walk up to each dog and click or tap it three times to pet it before the timer runs out.</p>
+    <div class="picker">
+      <h2 id="pick-label" class="picker-label">Choose a quest</h2>
+      <div id="levels" class="chips" role="group" aria-labelledby="pick-label"></div>
+      <p id="level-info" class="level-info">Loading quests</p>
+    </div>
+    <button id="start" class="btn primary big" type="button" disabled>Start</button>
+    <p class="controls">Move with WASD, arrows or the stick. Shift runs, Space jumps, E pets. Drag to look around.</p>
+    <button class="btn ghost mute" type="button" aria-pressed="false"><svg class="ico" viewBox="0 0 8 8" aria-hidden="true"><path d="M0 3h2l2-2h1v6H4L2 5H0z"/><path class="wave" d="M6 2h1v4H6z"/></svg><span class="mute-label">Sound on</span></button>
+  </div>
+</main>
+
+<div id="hud" hidden>
+  <div class="hud-bar">
+    <ul class="stats" aria-label="Round status">
+      <li class="stat"><span class="stat-k">Dogs</span><span id="hud-dogs" class="stat-v">0/0</span></li>
+      <li class="stat"><span class="stat-k">Time</span><span id="hud-time" class="stat-v">0:00</span></li>
+      <li class="stat"><span class="stat-k">Coins</span><span id="hud-coins" class="stat-v">0</span></li>
+      <li class="stat"><span class="stat-k">Tasks</span><span id="hud-tasks" class="stat-v">0</span></li>
+      <li class="stat"><span class="stat-k">Score</span><span id="hud-score" class="stat-v">0</span></li>
+    </ul>
+    <div class="hud-actions">
+      <button class="btn ghost mute icon-only" type="button" aria-pressed="false"><svg class="ico" viewBox="0 0 8 8" aria-hidden="true"><path d="M0 3h2l2-2h1v6H4L2 5H0z"/><path class="wave" d="M6 2h1v4H6z"/></svg><span class="mute-label sr-only">Sound on</span></button>
+      <button id="btn-pause" class="btn ghost" type="button">Pause</button>
+    </div>
+  </div>
+  <canvas id="minimap" width="112" height="112" aria-label="Map: white dots are dogs still waiting, yellow are coins, pink is you"></canvas>
+</div>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<div id="touch" hidden>
+  <div id="stick" aria-hidden="true"><div id="knob"></div></div>
+  <div class="touch-btns">
+    <button id="btn-pet" class="btn round pet" type="button">Pet</button>
+    <button id="btn-jump" class="btn round" type="button">Jump</button>
+  </div>
+</div>
+
+<section id="pause" class="screen" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+  <div class="panel">
+    <h2 id="pause-title" class="h2">Paused</h2>
+    <div class="actions">
+      <button id="btn-resume" class="btn primary" type="button">Resume</button>
+      <button id="btn-restart" class="btn" type="button">Restart quest</button>
+      <button id="btn-quit" class="btn ghost" type="button">Leave to menu</button>
+    </div>
+  </div>
+</section>
+
+<section id="over" class="screen" role="dialog" aria-modal="true" aria-labelledby="over-title" hidden>
+  <div class="panel">
+    <h2 id="over-title" class="h2">Time's up!</h2>
+    <p id="over-sub" class="lede"></p>
+    <dl class="results">
+      <div><dt>Score</dt><dd id="over-score">0</dd></div>
+      <div><dt>Best</dt><dd id="over-best">0</dd></div>
+      <div><dt>Dogs petted</dt><dd id="over-dogs">0/0</dd></div>
+      <div><dt>Coins</dt><dd id="over-coins">0</dd></div>
+      <div><dt>Tasks</dt><dd id="over-tasks">0</dd></div>
+    </dl>
+    <div class="actions">
+      <button id="btn-next" class="btn primary" type="button" hidden>Next quest</button>
+      <button id="btn-again" class="btn primary" type="button">Play again</button>
+      <button id="btn-menu" class="btn ghost" type="button">Choose quest</button>
+    </div>
+  </div>
+</section>
+<script type="module" src="./assets/game.js"></script>
+</body>
+</html>

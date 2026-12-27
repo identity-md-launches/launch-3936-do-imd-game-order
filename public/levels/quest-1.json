@@ -1,0 +1,12 @@
+{
+  "id": "quest-1",
+  "name": "Quest 1: Ten Good Dogs",
+  "description": "A small pack waits close by. Say hello to all ten.",
+  "dogs": 10,
+  "timeLimit": 150,
+  "spread": 0.12,
+  "wanderRadius": 1.2,
+  "dogSpeed": 0.8,
+  "tapsToPet": 3,
+  "coins": 20
+}

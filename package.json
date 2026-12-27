@@ -1,0 +1,21 @@
+{
+  "name": "pet-every-dog",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "tsc --noEmit && node tools/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "validate-levels": "node tools/validate-all.mjs",
+    "preview": "node tools/preview.mjs"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.170.0",
+    "esbuild": "0.24.2",
+    "typescript": "5.7.3"
+  }
+}
