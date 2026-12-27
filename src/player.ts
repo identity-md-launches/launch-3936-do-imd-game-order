@@ -1,6 +1,7 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { cbox, flatMat, Park, SPAWN } from "./park";
+import { SPAWN } from "./layout.js";
+import { model, paintMat } from "./models";
+import type { Park } from "./park";
 
 export interface MoveInput {
   x: number; // strafe -1..1
@@ -26,28 +27,16 @@ export class Player {
   onJump: () => void = () => {};
 
   constructor() {
-    const skin = 0xe0a878, shirt = 0x2f8fd0, pants = 0x34495e, hair = 0x5a3a22;
-    this.body.add(new THREE.Mesh(mergeGeometries([
-      cbox(0.5, 0.55, 0.3, shirt, 0, 1.05, 0),
-      cbox(0.4, 0.4, 0.38, skin, 0, 1.55, 0),
-      cbox(0.44, 0.14, 0.42, hair, 0, 1.78, -0.01),
-      cbox(0.44, 0.3, 0.1, hair, 0, 1.62, -0.18),
-      cbox(0.06, 0.06, 0.02, 0x1a1a1a, -0.09, 1.57, 0.2),
-      cbox(0.06, 0.06, 0.02, 0x1a1a1a, 0.09, 1.57, 0.2),
-      cbox(0.14, 0.03, 0.02, 0xb5584a, 0, 1.45, 0.2),
-      cbox(0.5, 0.1, 0.32, 0xffd23f, 0, 0.82, 0),
-    ]), flatMat));
-    const limb = (g: THREE.Group, x: number, y: number, color: number, len: number, hand?: number) => {
+    this.body.add(new THREE.Mesh(model("player_body"), paintMat));
+    const limb = (g: THREE.Group, x: number, y: number, name: string) => {
       g.position.set(x, y, 0);
-      const parts = [cbox(0.16, len, 0.18, color, 0, -len / 2, 0)];
-      if (hand) parts.push(cbox(0.15, 0.12, 0.17, hand, 0, -len - 0.04, 0));
-      g.add(new THREE.Mesh(mergeGeometries(parts), flatMat));
+      g.add(new THREE.Mesh(model(name), paintMat));
       this.body.add(g);
     };
-    limb(this.armL, -0.34, 1.3, shirt, 0.42, skin);
-    limb(this.armR, 0.34, 1.3, shirt, 0.42, skin);
-    limb(this.legL, -0.13, 0.78, pants, 0.7, 0x7a3b2a);
-    limb(this.legR, 0.13, 0.78, pants, 0.7, 0x7a3b2a);
+    limb(this.armL, -0.34, 1.3, "player_arm");
+    limb(this.armR, 0.34, 1.3, "player_arm");
+    limb(this.legL, -0.13, 0.78, "player_leg");
+    limb(this.legR, 0.13, 0.78, "player_leg");
     this.root.add(this.body);
     const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.42, 8), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.25, depthWrite: false }));
     shadow.rotation.x = -Math.PI / 2;
@@ -57,7 +46,7 @@ export class Player {
   }
 
   reset() {
-    this.root.position.copy(SPAWN);
+    this.root.position.set(SPAWN.x, 0, SPAWN.z);
     this.vel.set(0, 0, 0);
     this.heading = Math.PI;
     this.grounded = true;

@@ -12,7 +12,7 @@ await build({
   bundle: true,
   minify: true,
   format: "esm",
-  target: "es2020",
+  target: "es2022",
   outdir: new URL("assets/", dist).pathname,
   entryNames: "game",
   legalComments: "none",

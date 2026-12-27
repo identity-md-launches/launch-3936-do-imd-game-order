@@ -1,44 +1,28 @@
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { cbox, flatMat, Park, Spot, AreaId } from "./park";
+import breedList from "./breeds.json";
+import type { AreaId, Spot } from "./layout.js";
+import { model, paintMat } from "./models";
+import type { Park } from "./park";
 import { pipTexture } from "./pixel";
 
-type Ear = "up" | "flop" | "long" | "big";
-type Tail = "up" | "curl" | "stub" | "long";
-type Pattern = "solid" | "spots" | "saddle" | "belly" | "mask" | "tri" | "patches";
-
+/** Shared with tools/blender/build_models.py, which models one set of parts per breed and color. */
 interface Breed {
+  id: string;
   name: string;
   size: number; // overall scale
   len: number; // body length
   h: number; // body height
   leg: number; // leg length
-  colors: number[][]; // color variants: [main, accent]
-  pattern: Pattern;
-  ear: Ear;
-  tail: Tail;
+  colors: string[][]; // color variants: [main, accent]
   snout: number;
   fluffy?: boolean;
   pitch: number; // bark pitch
 }
-
-const BREEDS: Breed[] = [
-  { name: "Corgi", size: 0.8, len: 0.95, h: 0.4, leg: 0.18, colors: [[0xd9893b, 0xffffff], [0x2b2b2b, 0xd9893b]], pattern: "belly", ear: "up", tail: "stub", snout: 0.16, pitch: 1.3 },
-  { name: "Labrador", size: 1.1, len: 0.95, h: 0.45, leg: 0.42, colors: [[0x1f1f1f, 0x1f1f1f], [0xe6c27a, 0xe6c27a], [0x5c3a21, 0x5c3a21]], pattern: "solid", ear: "flop", tail: "long", snout: 0.2, pitch: 0.85 },
-  { name: "Dalmatian", size: 1.1, len: 0.95, h: 0.42, leg: 0.48, colors: [[0xf5f5f0, 0x1c1c1c]], pattern: "spots", ear: "flop", tail: "long", snout: 0.2, pitch: 0.9 },
-  { name: "Husky", size: 1.05, len: 0.95, h: 0.45, leg: 0.44, colors: [[0x6d7480, 0xffffff], [0x3a3a3a, 0xffffff], [0xb5653a, 0xffffff]], pattern: "belly", ear: "up", tail: "curl", snout: 0.2, pitch: 0.95 },
-  { name: "Poodle", size: 0.95, len: 0.8, h: 0.42, leg: 0.48, colors: [[0xf3e6cf, 0xf3e6cf], [0xd08a4a, 0xd08a4a], [0x222222, 0x222222]], pattern: "solid", ear: "long", tail: "up", snout: 0.2, fluffy: true, pitch: 1.1 },
-  { name: "Dachshund", size: 0.75, len: 1.25, h: 0.36, leg: 0.15, colors: [[0x8a4b22, 0x8a4b22], [0x1c1c1c, 0xb5733a]], pattern: "mask", ear: "long", tail: "long", snout: 0.24, pitch: 1.35 },
-  { name: "Beagle", size: 0.85, len: 0.9, h: 0.42, leg: 0.3, colors: [[0xffffff, 0x2b2b2b]], pattern: "tri", ear: "long", tail: "up", snout: 0.18, pitch: 1.15 },
-  { name: "Shepherd", size: 1.15, len: 1.0, h: 0.46, leg: 0.46, colors: [[0xb87a3d, 0x222222]], pattern: "saddle", ear: "up", tail: "long", snout: 0.24, pitch: 0.8 },
-  { name: "Pug", size: 0.7, len: 0.75, h: 0.45, leg: 0.22, colors: [[0xd8b98a, 0x2a2a2a], [0x2a2a2a, 0x2a2a2a]], pattern: "mask", ear: "flop", tail: "curl", snout: 0.06, pitch: 1.4 },
-  { name: "Great Dane", size: 1.5, len: 0.9, h: 0.42, leg: 0.6, colors: [[0x7d8796, 0x7d8796], [0xc9a06a, 0x2a2a2a]], pattern: "mask", ear: "flop", tail: "long", snout: 0.24, pitch: 0.6 },
-  { name: "Chihuahua", size: 0.5, len: 0.75, h: 0.38, leg: 0.3, colors: [[0xd9a56a, 0xf5e2c4], [0x2b2b2b, 0xd9a56a]], pattern: "belly", ear: "big", tail: "up", snout: 0.1, pitch: 1.8 },
-  { name: "Golden Retriever", size: 1.1, len: 0.95, h: 0.46, leg: 0.42, colors: [[0xe0a84f, 0xf2cf8a]], pattern: "belly", ear: "flop", tail: "long", snout: 0.2, fluffy: true, pitch: 0.85 },
-  { name: "Shiba", size: 0.85, len: 0.85, h: 0.42, leg: 0.32, colors: [[0xd06a2e, 0xfaf0e0]], pattern: "belly", ear: "up", tail: "curl", snout: 0.16, pitch: 1.2 },
-  { name: "Mountain Dog", size: 1.3, len: 0.95, h: 0.5, leg: 0.42, colors: [[0x1e1e1e, 0xffffff]], pattern: "tri", ear: "flop", tail: "long", snout: 0.2, fluffy: true, pitch: 0.7 },
-  { name: "Spotted Mix", size: 0.95, len: 0.9, h: 0.42, leg: 0.34, colors: [[0xffffff, 0x8a5a33], [0xf0e0c8, 0x2b2b2b]], pattern: "patches", ear: "flop", tail: "up", snout: 0.18, pitch: 1.05 },
-];
+const BREEDS: Breed[] = breedList;
+/** Breeds small enough to turn around in a tunnel or a dog house. */
+const SMALL = BREEDS.filter((b) => b.size * b.len < 0.8);
+/** Half the length of the path through a doorway; 0.54 m around home is about 10 square feet. */
+const DOOR_STEP = 0.52;
 
 const NAMES = ["Biscuit", "Pepper", "Mochi", "Waffles", "Juniper", "Pickle", "Noodle", "Scout", "Maple", "Rocket", "Bean", "Ziggy", "Olive", "Tater", "Pretzel", "Dottie", "Bruno", "Hazel", "Clover", "Nacho", "Pip", "Rosie", "Gus", "Lulu", "Moose", "Peanut", "Sunny", "Tofu", "Winnie", "Ollie", "Fig", "Sprout", "Button", "Cosmo", "Daisy", "Echo", "Fudge", "Ginger", "Honey", "Iggy", "Jellybean", "Kiwi", "Luna", "Marble", "Nugget", "Oreo", "Pudding", "Quincy", "Rusty", "Sage", "Toast", "Umber", "Velvet", "Wally", "Yoshi", "Zuzu", "Bramble", "Cinnamon", "Dumpling", "Ember", "Frankie", "Gizmo", "Hopper", "Indie", "Jasper", "Kona", "Lemon", "Muffin", "Nova", "Otis", "Pancake", "Ripley", "Sprinkles", "Truffle", "Wiggles", "Barley", "Cocoa", "Dash"];
 
@@ -90,87 +74,42 @@ export class Dog {
     this.area = home.area;
     this.wander = home.kind === "ground" ? wander : 0;
     this.speed = speed;
-    this.breed = BREEDS[Math.floor(rng() * BREEDS.length)];
+    const breeds = home.kind === "door" ? SMALL : BREEDS;
+    this.breed = breeds[Math.floor(rng() * breeds.length)];
     this.name = NAMES[nameIndex % NAMES.length];
     const b = this.breed;
-    const [main, accent] = b.colors[Math.floor(rng() * b.colors.length)];
+    const tag = `dog_${b.id}_${Math.floor(rng() * b.colors.length)}`;
     const s = b.size * (0.9 + rng() * 0.2);
     const L = b.len, H = b.h, W = H * 0.85, leg = b.leg;
     this.dims = { leg, h: H, len: L, s };
-    const fl = b.fluffy ? 0.06 : 0;
+    const part = (name: string) => new THREE.Mesh(model(name), paintMat);
 
-    // torso with pattern
-    const torso: THREE.BufferGeometry[] = [cbox(W + fl, H + fl, L + fl, main, 0, leg + H / 2, 0)];
-    if (b.pattern === "spots") {
-      for (let i = 0; i < 10; i++) {
-        const side = rng() < 0.5 ? -1 : 1;
-        if (rng() < 0.4) torso.push(cbox(0.1, 0.02, 0.1, accent, (rng() - 0.5) * W * 0.8, leg + H + 0.005, (rng() - 0.5) * L * 0.85));
-        else torso.push(cbox(0.02, 0.09, 0.09, accent, side * (W / 2 + 0.005), leg + H * (0.25 + rng() * 0.6), (rng() - 0.5) * L * 0.85));
-      }
-    } else if (b.pattern === "saddle" || b.pattern === "tri") {
-      torso.push(cbox(W + 0.02, H * 0.45, L * 0.7, b.pattern === "tri" ? (main === 0xffffff ? 0x2b2b2b : main) : accent, 0, leg + H * 0.8, -L * 0.08));
-      if (b.pattern === "tri") torso.push(cbox(W * 0.7, H * 0.6, 0.04, 0xffffff, 0, leg + H * 0.45, L / 2 + 0.01));
-      if (b.pattern === "tri") torso.push(cbox(W + 0.02, H * 0.25, L * 0.2, 0xb5733a, 0, leg + H * 0.5, L * 0.38));
-    } else if (b.pattern === "belly") {
-      torso.push(cbox(W * 0.75, 0.04, L * 0.8, accent, 0, leg - 0.005, 0));
-      torso.push(cbox(W * 0.7, H * 0.7, 0.04, accent, 0, leg + H * 0.4, L / 2 + fl / 2 + 0.01));
-    } else if (b.pattern === "patches") {
-      torso.push(cbox(W + 0.02, H * 0.6, L * 0.35, accent, 0, leg + H * 0.65, -L * 0.2));
-      torso.push(cbox(0.02, H * 0.4, L * 0.25, accent, W / 2 + 0.01, leg + H * 0.5, L * 0.2));
-    }
-    const torsoMesh = new THREE.Mesh(mergeGeometries(torso), flatMat);
-    this.rig.add(torsoMesh);
-
-    // legs
-    const legColor = b.pattern === "tri" || b.pattern === "belly" ? accent : main;
+    this.rig.add(part(`${tag}_torso`));
     for (let i = 0; i < 4; i++) {
       const g = new THREE.Group();
-      const lx = (i % 2 ? 1 : -1) * (W / 2 - 0.07), lz = (i < 2 ? 1 : -1) * (L / 2 - 0.1);
-      g.position.set(lx, leg, lz);
-      const lg = mergeGeometries([cbox(0.12, leg + 0.04, 0.12, i < 2 ? legColor : main, 0, -leg / 2 + 0.02, 0), cbox(0.13, 0.05, 0.15, legColor, 0, -leg + 0.025, 0.02)]);
-      g.add(new THREE.Mesh(lg, flatMat));
+      g.position.set((i % 2 ? 1 : -1) * (W / 2 - 0.07), leg, (i < 2 ? 1 : -1) * (L / 2 - 0.1));
+      g.add(part(`${tag}_${i < 2 ? "front" : "back"}`));
       this.legs.push(g);
       this.rig.add(g);
     }
 
-    // head
-    const hs = 0.34 + fl, hy = leg + H * 0.85, hz = L / 2 + 0.02;
-    this.head.position.set(0, hy, hz);
-    const headParts: THREE.BufferGeometry[] = [cbox(hs, hs, hs, main, 0, 0.14, 0.12)];
-    const snoutColor = b.pattern === "mask" ? 0x2a2a2a : b.pattern === "belly" || b.pattern === "tri" ? accent : main;
-    const sl = b.snout;
-    headParts.push(cbox(hs * 0.55, hs * 0.42, sl + 0.02, snoutColor, 0, 0.06, 0.12 + hs / 2 + sl / 2));
-    headParts.push(cbox(0.08, 0.06, 0.04, 0x111111, 0, 0.12, 0.12 + hs / 2 + sl + 0.02));
-    for (const side of [-1, 1]) {
-      headParts.push(cbox(0.06, 0.06, 0.02, 0x111111, side * hs * 0.27, 0.2, 0.12 + hs / 2 + 0.005));
-      headParts.push(cbox(0.02, 0.02, 0.01, 0xffffff, side * hs * 0.27 + 0.015, 0.215, 0.12 + hs / 2 + 0.016));
-      const earC = b.pattern === "tri" || b.pattern === "mask" ? (b.pattern === "mask" ? 0x2a2a2a : 0x8a5a33) : main;
-      if (b.ear === "up") headParts.push(cbox(0.1, 0.16, 0.06, earC, side * hs * 0.32, 0.14 + hs / 2 + 0.08, 0.08), cbox(0.05, 0.08, 0.065, 0xf0a0a0, side * hs * 0.32, 0.14 + hs / 2 + 0.06, 0.085));
-      else if (b.ear === "big") headParts.push(cbox(0.14, 0.24, 0.05, earC, side * (hs * 0.42), 0.14 + hs / 2 + 0.1, 0.08, 0, 0, side * -0.4));
-      else {
-        const eh = b.ear === "long" ? 0.3 : 0.2;
-        headParts.push(cbox(0.06, eh, 0.14, b.ear === "long" && b.fluffy ? main : earC, side * (hs / 2 + 0.03), 0.14 + hs / 2 - eh / 2 + 0.02, 0.08));
-      }
-    }
-    if (b.fluffy) headParts.push(cbox(hs * 0.8, 0.1, hs * 0.7, main, 0, 0.14 + hs / 2 + 0.05, 0.1));
-    this.head.add(new THREE.Mesh(mergeGeometries(headParts), flatMat));
-    this.tongue = new THREE.Mesh(cbox(0.08, 0.02, 0.12, 0xf07a90, 0, -0.03, 0.12 + hs / 2 + sl - 0.02), flatMat);
+    const hs = 0.34 + (b.fluffy ? 0.06 : 0);
+    this.head.position.set(0, leg + H * 0.85, L / 2 + 0.02);
+    this.head.add(part(`${tag}_head`));
+    this.tongue = part("dog_tongue");
+    this.tongue.position.set(0, -0.015, 0.28 + b.snout * 0.8);
     this.tongue.visible = false;
     this.head.add(this.tongue);
     this.rig.add(this.head);
 
-    // tail
     this.tail.position.set(0, leg + H * 0.85, -L / 2);
-    let tg: THREE.BufferGeometry;
-    if (b.tail === "stub") tg = cbox(0.1, 0.1, 0.1, main, 0, 0, -0.04);
-    else if (b.tail === "curl") tg = mergeGeometries([cbox(0.1, 0.22, 0.1, main, 0, 0.1, -0.03), cbox(0.1, 0.1, 0.16, accent, 0, 0.22, 0.04)]);
-    else if (b.tail === "up") tg = cbox(0.08, 0.08, 0.3, b.fluffy ? main : main, 0, 0.1, -0.13, 0, 0.9);
-    else tg = mergeGeometries([cbox(0.08, 0.08, 0.42, main, 0, 0.06, -0.2, 0, 0.35), cbox(0.085, 0.085, 0.1, accent, 0, 0.13, -0.4, 0, 0.35)]);
-    this.tail.add(new THREE.Mesh(tg, flatMat));
+    this.tail.add(part(`${tag}_tail`));
     this.rig.add(this.tail);
 
     // collar: shown once petted
-    this.collar = new THREE.Mesh(cbox(hs * 0.75, 0.07, hs * 0.75, 0xff4f86, 0, -0.04, 0.1), flatMat);
+    this.collar = part("dog_collar");
+    this.collar.position.set(0, -0.03, 0.02);
+    this.collar.scale.setScalar(b.fluffy ? 1.12 : 1);
     this.collar.visible = false;
     this.head.add(this.collar);
 
@@ -198,6 +137,7 @@ export class Dog {
     this.heading = home.face ?? rng() * Math.PI * 2;
     this.root.rotation.y = this.heading;
     this.target.set(home.x, home.z);
+    if (home.kind === "door") this.doorTarget(1);
     this.pick(true);
   }
 
@@ -245,12 +185,16 @@ export class Dog {
     const free = this.wander > 0;
     const k = this.home.kind;
     if (this.area === "trampoline" && r < 0.55) return this.setState("jump", 0.9);
-    if (k === "inside") {
-      if (r < 0.35) return this.setState("lie", 3 + this.rng() * 4);
-      if (r < 0.6) return this.setState("sit", 2 + this.rng() * 3);
-      if (r < 0.75) return this.setState("bark", 0.6);
-      if (r < 0.85) return this.setState("shake", 0.7);
-      return this.setState("idle", 1.5 + this.rng() * 2);
+    if (k === "door") {
+      // in through the doorway, a rest inside, and out again
+      if (initial || r < 0.6) {
+        this.doorTarget(initial || this.alongDoor() < 0 ? 1 : -1);
+        return this.setState("walk", 4);
+      }
+      if (r < 0.75) return this.setState("sit", 1 + this.rng() * 2);
+      if (r < 0.85) return this.setState("lie", 2 + this.rng() * 2);
+      if (r < 0.92) return this.setState("bark", 0.6);
+      return this.setState("shake", 0.7);
     }
     if (initial) return this.setState(r < 0.3 ? "sit" : r < 0.5 ? "lie" : "idle", 1 + this.rng() * 3);
     if (free && r < 0.3) {
@@ -258,7 +202,10 @@ export class Dog {
       const tx = this.home.x + Math.cos(a) * d, tz = this.home.z + Math.sin(a) * d;
       if (!this.envPark?.isBlocked(tx, tz)) {
         this.target.set(tx, tz);
-        return this.setState(this.rng() < 0.35 * this.speed ? "run" : "walk", 4);
+        // a run is a few quick laps around home, a walk goes to one place
+        const run = this.rng() < 0.35 * this.speed;
+        this.lap = run ? a : null;
+        return this.setState(run ? "run" : "walk", run ? 1.2 + this.rng() : 4);
       }
     }
     if (r < 0.42) return this.setState("sit", 2 + this.rng() * 3);
@@ -270,6 +217,18 @@ export class Dog {
     return this.setState("idle", 1.5 + this.rng() * 2.5);
   }
   private envPark: Park | null = null;
+  /** angle around home while running laps */
+  private lap: number | null = null;
+
+  /** Distance out of the doorway: positive outside, negative inside. */
+  private alongDoor() {
+    const f = this.home.face ?? 0, p = this.root.position;
+    return (p.x - this.home.x) * Math.sin(f) + (p.z - this.home.z) * Math.cos(f);
+  }
+  private doorTarget(side: 1 | -1) {
+    const f = this.home.face ?? 0;
+    this.target.set(this.home.x + Math.sin(f) * DOOR_STEP * side, this.home.z + Math.cos(f) * DOOR_STEP * side);
+  }
 
   update(dt: number, env: DogEnv) {
     this.envPark = env.park;
@@ -299,15 +258,20 @@ export class Dog {
       case "run": {
         const run = st === "run";
         const sp = (run ? 2.6 : 1.1) * this.speed;
+        if (run && this.lap !== null) {
+          const r = this.wander * 0.85;
+          this.lap += (sp / r) * dt;
+          this.target.set(this.home.x + Math.cos(this.lap) * r, this.home.z + Math.sin(this.lap) * r);
+        }
         const dx = this.target.x - pos.x, dz = this.target.y - pos.z;
         const d = Math.hypot(dx, dz);
-        if (d < 0.08) {
+        if (!run && d < 0.08) {
           this.setState("idle", 1 + this.rng() * 2);
           break;
         }
-        const step = Math.min(d, sp * dt);
-        const nx = pos.x + (dx / d) * step, nz = pos.z + (dz / d) * step;
-        if (env.park.isBlocked(nx, nz)) this.setState("idle", 1);
+        const step = Math.min(1, (sp * dt) / Math.max(d, 0.001));
+        const nx = pos.x + dx * step, nz = pos.z + dz * step;
+        if (this.home.kind !== "door" && env.park.isBlocked(nx, nz)) this.setState("idle", 1);
         else (pos.x = nx), (pos.z = nz);
         faceTarget = Math.atan2(dx, dz);
         legSwing = run ? 0.9 : 0.5;
@@ -385,6 +349,9 @@ export class Dog {
         break;
     }
 
+    // resting in a doorway, a dog turns to look out
+    if (this.home.kind === "door" && faceTarget === null && st !== "spin") faceTarget = this.home.face ?? 0;
+
     if (faceTarget !== null) {
       let diff = faceTarget - this.heading;
       diff = Math.atan2(Math.sin(diff), Math.cos(diff));
@@ -400,7 +367,8 @@ export class Dog {
         this.vy = 0;
       }
     }
-    const ground = this.home.kind === "ground" ? env.park.heightAt(pos.x, pos.z) : this.home.y;
+    const kind = this.home.kind;
+    const ground = kind === "ground" ? env.park.heightAt(pos.x, pos.z) : kind === "door" && this.alongDoor() > 0.15 ? 0 : this.home.y;
     pos.y = ground + this.jumpY;
     this.shadow.position.y = 0.04 - this.jumpY;
     this.root.rotation.y = this.heading + spin;

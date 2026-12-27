@@ -1,10 +1,14 @@
 import * as THREE from "three";
 import "./style.css";
-import { Park, SPAWN, AREA_NAMES, AreaId, Spot, HALF } from "./park";
+import { Park, AREA_NAMES } from "./park";
+import { HALF, SPAWN } from "./layout.js";
+import type { AreaId } from "./layout.js";
+import { loadModels } from "./models";
 import { Dog } from "./dog";
 import { Player, MoveInput } from "./player";
 import { coinTexture, heartTexture, sparkTexture } from "./pixel";
 import * as sfx from "./audio";
+import { load, save } from "./store";
 import { validateIndex, validateLevel } from "./levelRules.js";
 
 declare global {
@@ -44,6 +48,12 @@ const sun = new THREE.DirectionalLight(0xfff1d6, 1.6);
 sun.position.set(30, 60, 20);
 scene.add(sun);
 
+try {
+  await loadModels();
+} catch (e) {
+  $("level-info").textContent = "The park could not be loaded. Reload the page to try again.";
+  throw e;
+}
 const park = new Park();
 scene.add(park.group);
 const player = new Player();
@@ -61,7 +71,7 @@ window.addEventListener("resize", resize);
 resize();
 
 // ---------- game state ----------
-type Mode = "menu" | "play" | "paused" | "over";
+type Mode = "menu" | "play" | "paused" | "cheer" | "over";
 let mode: Mode = "menu";
 let levels: Level[] = [];
 let levelIdx = 0;
@@ -74,6 +84,8 @@ let coinsGot = 0;
 let tasksDone = 0;
 let paid = 0;
 let roundOpen = false;
+/** seconds left of the last dog's dance before the results show */
+let cheer = 0;
 let areaGoals = new Map<AreaId, { total: number; done: number }>();
 let camYaw = 0, camPitch = 0.42, camDist = 9;
 let clock = 0;
@@ -90,7 +102,7 @@ function bestKey(id: string) {
   return `ped-best-${id}`;
 }
 function getBest(id: string) {
-  return Number(localStorage.getItem(bestKey(id)) || 0);
+  return Number(load(bestKey(id)) || 0);
 }
 
 // ---------- level loading ----------
@@ -118,13 +130,6 @@ async function loadLevels() {
 }
 
 // ---------- spawning ----------
-function shuffle<T>(a: T[]) {
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 const d2 = (a: { x: number; z: number }, b: { x: number; z: number }) => (a.x - b.x) ** 2 + (a.z - b.z) ** 2;
 
 function clearRound() {
@@ -136,44 +141,26 @@ function clearRound() {
   fx.length = 0;
 }
 
+/** Random walkable point near the dogs, used for coins. */
+function randomGround(c: { x: number; z: number }, r: number) {
+  for (let i = 0; i < 60; i++) {
+    const s = park.spots[Math.floor(Math.random() * park.spots.length)];
+    if (d2(s, c) < r * r) return new THREE.Vector3(s.x, s.y, s.z);
+  }
+  return null;
+}
+
 function populate(lv: Pick<Level, "dogs" | "spread" | "wanderRadius" | "dogSpeed" | "coins" | "areas">) {
   clearRound();
-  const R = 10 + lv.spread * 95;
-  const allowed = (s: Spot) => !lv.areas || lv.areas.includes(s.area);
-  const near = park.spots.filter((s) => allowed(s) && d2(s, SPAWN) <= (18 + 70 * lv.spread) ** 2 && d2(s, SPAWN) > 36);
-  const c0 = lv.spread >= 0.95 || near.length === 0 ? { x: 0, z: 0 } : near[Math.floor(Math.random() * near.length)];
-  const inRange = (s: Spot) => allowed(s) && d2(s, c0) <= R * R && d2(s, SPAWN) > 25;
-  let special = shuffle(park.special.filter(inRange));
-  let ground = shuffle(park.spots.filter(inRange));
-  // a cluster with too few places grows until it has room
-  let grow = R;
-  while (special.length + ground.length < lv.dogs * 3 && grow < 200) {
-    grow += 10;
-    special = shuffle(park.special.filter((s) => allowed(s) && d2(s, c0) <= grow * grow));
-    ground = shuffle(park.spots.filter((s) => allowed(s) && d2(s, c0) <= grow * grow && d2(s, SPAWN) > 25));
-  }
-  const chosen: Spot[] = [];
-  const wantSpecial = Math.round(lv.dogs * 0.3);
-  for (const s of special) {
-    if (chosen.length >= wantSpecial) break;
-    if (chosen.every((c) => d2(c, s) > 2.5)) chosen.push(s);
-  }
-  let minGap = 3.2;
-  for (let pass = 0; pass < 4 && chosen.length < lv.dogs; pass++) {
-    for (const s of ground) {
-      if (chosen.length >= lv.dogs) break;
-      if (chosen.every((c) => d2(c, s) > minGap * minGap)) chosen.push(s);
-    }
-    minGap *= 0.6;
-  }
-  chosen.forEach((spot, i) => {
+  const { spots, center, radius } = park.placeDogs(lv, Math.random);
+  spots.forEach((spot, i) => {
     const d = new Dog(spot, Math.random, lv.wanderRadius, lv.dogSpeed, i + Math.floor(Math.random() * 40));
     dogs.push(d);
     scene.add(d.root);
   });
   // coins along the way, some up high where a jump or a bounce is needed
-  const cR = Math.min(110, R + 14);
-  const highs = shuffle(park.special.filter((s) => s.kind === "on" && d2(s, c0) <= cR * cR && s.area !== "boardwalk"));
+  const cR = radius + 6;
+  const highs = park.special.filter((s) => s.kind === "on" && d2(s, center) <= cR * cR && s.area !== "boardwalk").sort(() => Math.random() - 0.5);
   for (let i = 0; i < lv.coins; i++) {
     let p: THREE.Vector3 | null = null;
     if (i % 4 === 3 && highs.length) {
@@ -181,7 +168,7 @@ function populate(lv: Pick<Level, "dogs" | "spread" | "wanderRadius" | "dogSpeed
       p = new THREE.Vector3(s.x + 0.3, s.y + (s.area === "trampoline" ? 2.6 : 0.9), s.z);
     } else {
       for (let k = 0; k < 10 && !p; k++) {
-        const q = park.randomGround(Math.random, c0.x, c0.z, cR);
+        const q = randomGround(center, cR);
         if (q && d2(q, SPAWN) > 9 && coins.every((c) => d2(c.sprite.position, q) > 9)) p = q.setY(q.y + 0.9);
       }
     }
@@ -264,8 +251,8 @@ function show(el: HTMLElement, on: boolean) {
 function setMode(m: Mode) {
   mode = m;
   show(menuEl, m === "menu");
-  show(hudEl, m === "play" || m === "paused");
-  hudEl.inert = m === "paused";
+  show(hudEl, m === "play" || m === "paused" || m === "cheer");
+  hudEl.inert = m === "paused" || m === "cheer";
   show(pauseEl, m === "paused");
   show(overEl, m === "over");
   show(touchEl, m === "play" && touchUI);
@@ -304,8 +291,8 @@ function startRound(i: number) {
   window.PlayToEarn?.start();
   setMode("play");
   updateHud();
-  const areas = [...areaGoals.keys()].map((a) => AREA_NAMES[a]).join(", ");
-  toast(`Pet all ${dogs.length} dogs! Look in: ${areas || "the park"}`, 3200);
+  const areas = [...new Set(dogs.map((d) => d.area))].map((a) => AREA_NAMES[a]).join(", ");
+  toast(`Pet all ${dogs.length} dogs! Look in: ${areas}`, 3200);
   canvas.focus();
 }
 
@@ -317,6 +304,7 @@ function pay(kind: "coin" | "task") {
   else window.PlayToEarn?.task();
 }
 
+/** Settles the round at once: tasks, score, best score and the arcade report. */
 function finish(won: boolean) {
   if (!level) return;
   if (won) {
@@ -328,7 +316,7 @@ function finish(won: boolean) {
   endRoundReport();
   const prev = getBest(level.id);
   const isBest = score > prev;
-  if (isBest) localStorage.setItem(bestKey(level.id), String(score));
+  if (isBest) save(bestKey(level.id), String(score));
   $("over-title").textContent = won ? "Every dog got pets!" : "Time's up!";
   $("over-sub").textContent = won
     ? `You finished ${level.name} with ${fmtTime(timeLeft)} to spare.`
@@ -340,15 +328,27 @@ function finish(won: boolean) {
   $("over-tasks").textContent = String(tasksDone);
   const next = $<HTMLButtonElement>("btn-next");
   next.hidden = !(won && levelIdx < levels.length - 1);
+  if (won) {
+    // the result stands; only its screen waits for the last dog's happy dance
+    updateHud();
+    cheer = 0.9;
+    setMode("cheer");
+  } else showResults();
+}
+
+function showResults() {
   setMode("over");
-  (next.hidden ? $<HTMLButtonElement>("btn-again") : next).focus();
+  const next = $<HTMLButtonElement>("btn-next");
+  const again = $<HTMLButtonElement>("btn-again");
+  again.classList.toggle("primary", next.hidden); // one main action per screen
+  (next.hidden ? again : next).focus();
 }
 
 function toMenu() {
   endRoundReport();
   setMode("menu");
   renderLevelPicker();
-  populate({ dogs: 14, spread: 0.25, wanderRadius: 1.4, dogSpeed: 1, coins: 0 });
+  populate({ dogs: 14, spread: 0.25, wanderRadius: 0.54, dogSpeed: 1, coins: 0 });
   startBtn.focus();
 }
 
@@ -414,7 +414,7 @@ function tryPet(d: Dog) {
     }
   }
   updateHud();
-  if (petCount >= dogs.length) setTimeout(() => mode === "play" && finish(true), 900);
+  if (petCount >= dogs.length) finish(true);
 }
 
 function nearestDog(maxDist: number) {
@@ -426,6 +426,12 @@ function nearestDog(maxDist: number) {
     if (dist < bd && Math.abs(d.root.position.y - pp.y) < 2.2) (bd = dist), (best = d);
   }
   return best;
+}
+
+function petNearest() {
+  const d = nearestDog(PET_RANGE + 0.6);
+  if (d) tryPet(d);
+  else if (mode === "play") toast("No dog close enough. Walk up to one first.", 1200);
 }
 
 // ---------- input ----------
@@ -452,9 +458,7 @@ window.addEventListener("keydown", (e) => {
   if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
   if (k === " " && !e.repeat) jumpQueued = true;
   if ((k === "e" || k === "enter") && !e.repeat) {
-    const d = nearestDog(PET_RANGE + 0.6);
-    if (d) tryPet(d);
-    else toast("No dog close enough. Walk up to one first.", 1200);
+    petNearest();
   }
   keys.add(k);
 });
@@ -531,15 +535,29 @@ const stickEnd = (e: PointerEvent) => {
 };
 stick.addEventListener("pointerup", stickEnd);
 stick.addEventListener("pointercancel", stickEnd);
-$("btn-jump").addEventListener("pointerdown", (e) => {
-  e.preventDefault();
-  jumpQueued = true;
-});
-$("btn-pet").addEventListener("click", () => {
-  const d = nearestDog(PET_RANGE + 0.6);
-  if (d) tryPet(d);
-  else toast("No dog close enough. Walk up to one first.", 1200);
-});
+/**
+ * Acts on pointerdown, because browsers send no click for a second finger while the first holds the
+ * stick, and on click for keyboards, switches and screen readers. A press never acts twice.
+ */
+function onPress(id: string, act: () => void) {
+  const b = $(id);
+  let pressed = false;
+  const release = () => setTimeout(() => (pressed = false), 400);
+  b.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    sfx.unlockAudio();
+    pressed = true;
+    act();
+  });
+  b.addEventListener("pointerup", release);
+  b.addEventListener("pointercancel", release);
+  b.addEventListener("click", () => {
+    if (!pressed) act();
+    pressed = false;
+  });
+}
+onPress("btn-jump", () => (jumpQueued = true));
+onPress("btn-pet", petNearest);
 
 // buttons
 startBtn.addEventListener("click", () => startRound(levelIdx));
@@ -671,6 +689,12 @@ function frame(now: number) {
     }
   }
 
+  if (mode === "cheer") {
+    player.update(dt, { x: 0, y: 0, run: false, jump: false }, camYaw, park);
+    cheer -= dt;
+    if (cheer <= 0) showResults();
+  }
+
   if (mode !== "paused") {
     for (const d of dogs) d.update(dt, dogEnv);
     for (const c of coins) {
@@ -708,14 +732,14 @@ function frame(now: number) {
     cy = Math.max(cy, park.heightAt(cx, cz) + 0.6);
     camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 10));
     camera.lookAt(camTarget);
-    if (mode === "play") drawMinimap();
+    if (mode === "play" || mode === "cheer") drawMinimap();
   }
   renderer.render(scene, camera);
 }
 
 // ---------- boot ----------
 setMode("menu");
-populate({ dogs: 14, spread: 0.25, wanderRadius: 1.4, dogSpeed: 1, coins: 0 });
+populate({ dogs: 14, spread: 0.25, wanderRadius: 0.54, dogSpeed: 1, coins: 0 });
 requestAnimationFrame(frame);
 loadLevels().then((l) => {
   levels = l;

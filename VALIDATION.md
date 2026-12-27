@@ -1,69 +1,79 @@
 # Validation record
 
-## Scope and assumptions
+## Scope
 
 - Product: the whole game, `dist/index.html` and its assets, built from `src/`, `index.html` and `public/`.
-- Flows: first screen and quest choice, start, move, pet, coins, area tasks, win, lose by timer,
-  restart, pause, leave to menu, sound toggle, level loading and validation.
-- Assumptions: "open" levels means every quest can be picked from the start; "Blender" could not be
-  used, so models are built in code (see README); the arcade's `window.PlayToEarn` is optional.
+- This round answers an independent review. The findings, what changed and how each was checked are below.
+- Assumptions: "open" levels means every quest can be picked from the start; the arcade's
+  `window.PlayToEarn` is optional.
 
-## Machine limits met during this run (stated plainly)
+## Tools used
 
-- The disk holding the repository had about 5 MB free when work started and under 2 MB at the end.
-  `npm install` of the dev tools failed with `ENOSPC`, so TypeScript 5.7.3, `@types/three` 0.170.0 and
-  esbuild 0.24.2 were unpacked into `/dev/shm`, outside the repository. That mount is `noexec`, so the
-  build ran on `esbuild-wasm` 0.24.2 (same API and version) instead of the native binary.
-  `package.json` and `package-lock.json` list the normal packages; `npm install && npm run build` is the
-  standard path on a machine with free space.
-- Headless Chromium could not start: the installed build fails with
-  `libglib-2.0.so.0: cannot open shared object file`, and the Playwright copy the probe loads asks for
-  chromium build 1255, which is not installed. No browser could render the export, so **no rendered
-  check, screenshot of the live page, console capture or real interaction run was performed.**
+Node 24, TypeScript 5.7.3, esbuild 0.24.2 (native), Blender 4.0.2, and headless Chromium through Playwright
+1.56.1 with software WebGL. Test scripts lived in `test/scratch/` and are not part of the delivery.
 
-## Verification actually run
+The first round had no working browser or Blender. Both worked this time, so the rendered checks it listed as
+missing were run on the final export.
 
-| Check | Command | Result |
+## Review findings
+
+| Finding | Change | Checked by |
 | --- | --- | --- |
-| Typecheck | `tsc --noEmit -p .` (TypeScript 5.7.3) | Exit 0 |
-| Production build | `tools/build.mjs` via esbuild-wasm 0.24.2 | Wrote `dist/assets/game.js` (about 540 KB), `dist/assets/game.css`, copied `public/` and `index.html` |
-| Level files | `node tools/validate-all.mjs` | `quest-1` to `quest-5`: ok, exit 0 |
-| One level | `node tools/validate-level.mjs public/levels/quest-5.json` | `ok`, exit 0 |
-| Bad level | validate a file holding only `id` and `name` | `missing field "dogs"`, exit 1 |
-| Game logic in Node | the real `src/park.ts`, `src/dog.ts`, `src/player.ts` bundled and run headless (test/scratch) | 1600 ground spots plus 102 spots on or inside things, in all seven areas. Pond blocked, meadow open, trampoline bouncy, A-frame peak 1.48 m, table 0.86 m, boardwalk 0.30 m. The player walks forward 12.6 m in 2 s, bounces to 2.66 m on the trampoline (so the coins placed 2.6 m up need a bounce), and stops at the water edge (z -27.99 against -28). 26 dogs of 13 breeds; after 30 s of simulated time the widest wander was 1.43 m against a 1.5 m limit. States seen: sit, idle, lie, play, shake, run, jump. Taps 1 and 2 return not done, tap 3 completes the pet and starts the dance, tap 4 is ignored. A level with `dogs: 0` is rejected |
-| Cover image | real scene graph rendered by a small software rasterizer, encoded as lossless WebP, then decoded by a separate decoder | 1280x800, decoded to the last bit; the decoded picture was inspected and shows the player petting a dog with hearts, coins, the boardwalk and dogs at the rest area |
-| Design probe | `node .imd/reads/skills/design-critic/scripts/taste.mjs --out /dev/shm/taste` | Did not run: `render` failed with `browserType.launch: Executable doesn't exist at .../chromium_headless_shell-1255/...`, exit 2. `/dev/shm` was used for `--out` because the repository disk was full |
+| Models were boxes built in three.js | All dogs, the player and the park props are Blender meshes: `tools/blender/build_models.py`, `art/pet-every-dog.blend`, `public/models/*.glb`, loaded by `src/models.ts` | 179 models, 36,848 triangles exported; every one viewed in a gallery render and in play |
+| The last pet could lose, or pay the next round | `finish()` settles the round on the last pat (`src/main.ts:417`); only the end screen waits 0.9 s, on the frame clock | Last pat, then P and an expired timer: `start, task, task, end` at once and a win on 10/10. The next round began at 0/10 with only `start`. A last pat with 0.01 s left also wins |
+| A level could start with fewer dogs than its goal | `src/layout.js` holds one set of dog places; `src/levelRules.js:56` refuses a level over its capacity and `placeDogs()` always fills the count | The reported file is refused in Node and skipped in the game. 43 dogs on the trampoline and 80 on pond plus rest start with 43 and 80. 1,452 random accepted levels: none short |
+| Quest 4 could span the park | Below spread 0.95 all dogs share one patch of radius `8 + 30 * spread`; from 0.95 up every area gets dogs first | 300 seeds each. Farthest pair: 23, 34, 49 and 61 m for quests 1 to 4. Quest 5 had all seven areas every time |
+| Dogs roamed too far | `wanderRadius` 0.54 in all five quests; a run is laps inside that circle | Quest 5, 18 s, 70 dogs: farthest 0.52 m from home |
+| Dogs never went inside things | "Door" homes sit in tunnel mouths and doorways; small breeds walk 0.5 m in, rest, and come out | Same run: all seven doorway dogs went in or out 1 to 3 times each |
+| The hint left out one-dog areas | Built from the areas of all dogs (`src/main.ts:294`) | 60 seeded rounds, nine with a one-dog area: none left out |
+| Blocked storage stopped the game | `src/store.ts` guards every read and write and falls back to memory | With `localStorage` throwing: menu loads, a round is won, the best score shows, mute works |
+| Quest 5 alone on a second row | 54px tracks, 4px gap, 2px chip padding up to 480px, and 16px side padding on the menu panel | One row at 390 and at 360. At 320 it wraps |
+| Jump ignored the keyboard | `onPress()` acts on press and on click, never both | Space, Enter and tap each jump once. Also works with the stick held |
+
+Jump does not rely on `click` alone, as the review suggested. A test confirmed that Chromium sends
+`pointerdown` but no `click` for a second finger while a first one is held, so click alone would stop a player
+from jumping while running. Pet had that fault already and now uses the same handler.
+
+Changes that followed from these:
+
+- Quests 3 and 4 now have 280 and 320 seconds (were 330 and 380), because their routes are shorter.
+- Dog houses moved closer together, and the fountain, pause table and log moved a little: with real models it
+  showed that the boardwalk ran through a dog house and the pause table, and the fountain stood inside another
+  dog house.
+- On the end screen only one button is styled as the main action.
+
+## Other checks on the final build
+
+| Check | Result |
+| --- | --- |
+| `npm run build` (`tsc --noEmit`, then esbuild) | Passed; `game.js` about 600 KB, models about 940 KB |
+| `npm run validate-levels`, and both examples in `LEVELS.md` | All ok |
+| Design probe `taste.mjs` at 320, 390 and 1440 | 16 of 16 passed |
+| Real mouse clicks on eight dogs, three each | All eight petted |
+| Bot playing with real key presses | Won quest 1 and quest 4. On quest 5 it had petted 50 of 70 dogs when its 80-second test limit ended, so quest 5 was not played to a win this way |
+| Reach | All 2,171 dog places can be reached on foot from the start |
+| Trampoline | The player bounces to 2.6 m |
+| Broken model file | The menu says the park could not be loaded, and Start stays disabled |
+| Console | No errors or warnings, except the intended message for a skipped level |
+| Drawing work, quest 5 at 1280x800 | About 230 draw calls and 136,000 triangles a frame (255 and 20,000 with the old boxes); 34 frames a second on the software renderer, 44 before |
+| `cover.webp` | 1280x800 screenshot of the final models in play |
 
 ## Better Interface review (six domains)
 
-Coverage is from source and the checks above. Everything that needs a rendered page is listed as
-unperformed.
+| Domain | Checked | Not checked |
+| --- | --- | --- |
+| Accessibility | Native buttons, labels, dialog focus, `inert` HUD, live toasts; Jump and Pet by keyboard; focus ring seen on the end screen; probe targets and motion | Screen reader session, zoom to 200% |
+| Layout | Menu at 320, 360, 390 and 1440, play at 390 and 1440, end screen at 1000; no sideways scroll | Landscape phone, notched device |
+| Writing | Hint names every area; the level error says which area is full and its limit | None |
+| Typography | Probe type sizes and faces; title and chips fit at 360 | None |
+| Colors | Probe contrast on rendered text | Contrast of touch buttons over a moving scene |
+| UI | One main action per screen, one frame style; probe chrome | None |
 
-| Domain | Status | What was checked | Unperformed |
-| --- | --- | --- | --- |
-| Accessibility | Checked (source) | Native buttons everywhere; labelled icon button; `role="status"` toasts; dialogs with `aria-modal` and focus moved on open; HUD `inert` behind pause; keyboard path for every action (move, jump, pet with E or Enter, pause with Esc, restart with R); visible `:focus-visible` ring; 44px minimum controls; reduced motion stops CSS transitions and the menu camera orbit | Screen reader session, rendered focus visibility, zoom to 200%, real touch device |
-| Layout | Checked (source) | One centered panel per screen; HUD wraps on narrow widths; touch controls inset by safe areas; toast moved above them; short-landscape rules keep Start on the first screen; page scroll disabled | Rendered overflow at 320, 390 and 1440, panel height at 390x844 |
-| Writing | Checked (source) | Verb-first actions (Start, Resume, Restart quest, Leave to menu, Play again, Next quest, Choose quest); one sentence on how to play next to the Start action; errors say what to do ("Get closer to Biscuit to pet", "No quests could be loaded. Reload the page to try again.") | None beyond rendering |
-| Typography | Checked (source) | One family, three weights, four size tokens (five sizes counting the 720px title step); tabular numbers in HUD and results; balanced headings; no caps or tracking | Rendered wrapping of the title at 320 |
-| Colors | Checked (computed from token hex, not measured) | `--ink-soft` on `--paper` about 6.9:1; `--ink-soft` on `--paper-2` about 6.0:1; white on `--accent` about 5.9:1; white on `--warn` about 6.6:1; `--ink` on `--paper` well above 4.5:1 | Contrast on the rendered page, including the toast and touch buttons over the scene |
-| UI | Checked (source) | One frame recipe, no border plus shadow on a surface, no nested cards or gradient text; transitions name their properties (no `transition: all`); press feedback 0.96 | Motion feel at runtime |
+Findings in this review, all fixed: two primary buttons on the end screen (`src/main.ts:343`), chip text wider
+than its chip at 360 (`src/style.css:161`), Pet ignored by a second finger (`src/main.ts:542`).
 
-### Findings and fixes
+## Limitations
 
-| Severity | Where | Finding | Fix | Recheck |
-| --- | --- | --- | --- | --- |
-| Medium | `src/main.ts:239` | Quest chips had an `aria-label` that did not contain the visible text in order (voice control users could not say what they see) | Removed the label; the visible number and dog count are followed by a `.sr-only` quest name | Typecheck and build pass; not checked with assistive technology |
-| Medium | `src/main.ts:256` | Quest names from level files went into the page through `innerHTML`; a contributed level could inject markup | Built with `textContent` and `replaceChildren` | Source reviewed |
-| Medium | `src/main.ts:268` | While paused, HUD buttons behind the modal dialog stayed in the tab order | HUD is `inert` while paused | Source reviewed |
-| Medium | `src/style.css:333` | On short landscape phones the menu panel could push Start below the fold | Tighter panel, controls line hidden, smaller stick and minimap under 540px tall | Not rendered |
-| Low | `src/main.ts:565` | After using the in-game Sound button, Space activated that button instead of jumping | Focus returns to the game after the toggle during play | Source reviewed |
-| Low | `src/main.ts:699` | The menu camera orbits the park endlessly, also under reduced motion | Orbit holds still when `prefers-reduced-motion: reduce` | Source reviewed |
-| Low (open) | `src/main.ts` camera | The follow camera does not avoid props, so a dog house can hide the player for a moment (seen in a software render of the real scene) | Not fixed in this run | Open |
-
-## Completion
-
-**Incomplete for the stated scope.** The build, typecheck, level validation, game logic simulation and
-cover image are done and pass as recorded above. Every rendered check (the design probe, viewing the
-first screen at 390 wide, console and resource errors, real clicks and touches, measured contrast,
-frame rate) could not run because no browser starts on this machine. They remain to be done on a
-machine where Chromium runs: `npm run build`, then the probe and a play-through of the export.
+- No physical phone and no hardware GPU were available. Frame rates above come from a software renderer.
+- Sound was not listened to.
+- The follow camera does not avoid props, so a dog house or tree can hide the player for a moment.

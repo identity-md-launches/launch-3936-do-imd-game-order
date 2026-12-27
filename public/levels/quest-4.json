@@ -1,11 +1,11 @@
 {
   "id": "quest-4",
   "name": "Quest 4: Fifty Paws",
-  "description": "Fifty dogs and most of the park to cover.",
+  "description": "Fifty dogs packed into one side of the park.",
   "dogs": 50,
-  "timeLimit": 380,
+  "timeLimit": 320,
   "spread": 0.75,
-  "wanderRadius": 1.6,
+  "wanderRadius": 0.54,
   "dogSpeed": 1.4,
   "tapsToPet": 3,
   "coins": 50

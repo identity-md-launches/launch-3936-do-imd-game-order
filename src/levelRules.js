@@ -1,5 +1,6 @@
 // Level rules shared by the game (src/main.ts) and tools/validate-level.mjs.
 // Plain JavaScript so it runs in Node without a build step.
+import { dogCapacity } from "./layout.js";
 
 export const AREAS = ["meadow", "grove", "pond", "agility", "trampoline", "boardwalk", "rest"];
 
@@ -51,6 +52,9 @@ export function validateLevel(level, expectedId) {
     }
   }
   if (expectedId !== undefined && obj.id !== expectedId) return `"id" is "${obj.id}" but the file is named ${expectedId}.json`;
+  // Every dog needs a place: the same count the game's placement in src/layout.js works from.
+  const room = dogCapacity(/** @type {any} */ (obj.areas));
+  if (/** @type {number} */ (obj.dogs) > room) return `"dogs" is ${obj.dogs} but ${/** @type {any} */ (obj.areas).join(" and ")} can hold at most ${room}`;
   // A round pays at most 1000: 10 per coin, 50 per task, at most one task per area plus the finish.
   const areaCount = Array.isArray(obj.areas) ? obj.areas.length : AREAS.length;
   const maxPay = /** @type {number} */ (obj.coins) * 10 + (Math.min(areaCount, /** @type {number} */ (obj.dogs)) + 1) * 50;

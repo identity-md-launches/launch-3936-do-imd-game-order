@@ -5,7 +5,7 @@
   "dogs": 10,
   "timeLimit": 150,
   "spread": 0.12,
-  "wanderRadius": 1.2,
+  "wanderRadius": 0.54,
   "dogSpeed": 0.8,
   "tapsToPet": 3,
   "coins": 20

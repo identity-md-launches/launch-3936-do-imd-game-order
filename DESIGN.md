@@ -5,8 +5,8 @@
 A full-window browser game for all ages. The 3D park fills the screen and is the product; the
 interface sits on top of it as small, solid, pixel-framed panels that read like a cream paper card with
 a dark ink outline. The look is chunky pixel art: the WebGL scene renders at a low resolution
-(roughly 280 rows) and is scaled up with `image-rendering: pixelated`, every model is built from flat
-shaded boxes, and sprites (hearts, coins, sparkles) are drawn pixel by pixel. UI chrome stays sparse
+(roughly 280 rows) and is scaled up with `image-rendering: pixelated`, every model is a flat shaded
+low-poly mesh made and painted in Blender (`tools/blender/build_models.py`), and sprites (hearts, coins, sparkles) are drawn pixel by pixel. UI chrome stays sparse
 so the dogs carry the color. There is one light theme.
 
 Hierarchy is the same on every screen: one heavy heading, one plain sentence, the main action as the
@@ -31,7 +31,8 @@ Tokens live in `src/style.css` under `:root` (hex is the canonical notation).
 
 Literal hover tint `#ffdca0` is used for chip and secondary-button hover. The scene palette (grass
 `#5fa548`, sand `#e8d08f`, water `#3d8fd1`, heart pink `#ff5b8a`, coin gold `#ffd23f`) lives in
-`src/pixel.ts` and `src/park.ts` and is not used for UI text. Contrast ratios computed from these hex
+`src/pixel.ts` and `src/park.ts`; model paint lives in `tools/blender/build_models.py` and dog coats in
+`src/breeds.json`. None of it is used for UI text. Contrast ratios computed from these hex
 values (not measured on a render) are listed in `VALIDATION.md`.
 
 ## Typography
@@ -54,6 +55,9 @@ uppercase or tracked labels anywhere.
 
 Spacing steps: `--space-1` 4px, `--space-2` 8px, `--space-3` 12px, `--space-4` 16px, `--space-5` 24px.
 
+- Up to 480px wide the quest chips use a 54px minimum track, a 4px gap and 2px side padding, and the
+  menu panel uses 16px side padding, so five quests share one row from 360px. More quests, or a
+  narrower window, wrap to the next row.
 - `.screen` is a fixed, full-window grid that centers one `.panel` (max 440px wide, 24px padding,
   32px from 720px). It scrolls internally only if a panel is taller than the window; the page itself
   never scrolls (`html, body { overflow: hidden }`, `body { position: fixed }`).
@@ -88,8 +92,9 @@ Circles only for the touch stick, knob and round touch buttons. Icons are 8x8 pi
 | Quest chip `.chip` | built in `renderLevelPicker()` in `src/main.ts` | One per entry of `levels/index.json`, in a `role="group"`. `aria-pressed="true"` marks the chosen quest (ink fill). Accessible name is the visible number and dog count followed by the quest name |
 | Sound toggle `.mute` | `index.html`, `syncMute()` in `src/main.ts` | `aria-pressed` reflects muted; label reads Sound on or Sound off; the speaker wave hides when muted. Choice saved in `localStorage` |
 | Stat tile `.stat` | `index.html` HUD list | Label (`.stat-k`) over value (`.stat-v`). `.low` turns the time tile red for the last 20 seconds |
+| Touch buttons `.btn.round` | `#btn-pet`, `#btn-jump`, `onPress()` in `src/main.ts` | Act on press, so they work with a second finger while the stick is held, and on click from a keyboard, switch or screen reader |
 | Toast `.toast` | `#toast`, `toast()` in `src/main.ts` | `role="status"`, polite live region for petting, task and hint messages |
-| Dialog screen | `#pause`, `#over` in `index.html` | `role="dialog"`, `aria-modal`, focus moves to the first action; the HUD is `inert` while paused |
+| Dialog screen | `#pause`, `#over` in `index.html` | `role="dialog"`, `aria-modal`, focus moves to the first action; the HUD is `inert` while paused. On the end screen Next quest is the primary button when it shows, otherwise Play again |
 | Results `.results` | `#over` | `<dl>` tiles for score, best, dogs, coins and tasks |
 | Minimap | `#minimap`, `drawMinimap()` | Pixel canvas: white dots are dogs still waiting, yellow coins, pink the player |
 

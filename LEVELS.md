@@ -18,16 +18,29 @@ the same file plays differently every time.
 | `id` | string | 1 to 32 characters from `a-z`, `0-9`, `-`; must equal the file name without `.json` | Identifies the quest and its best score |
 | `name` | string | 1 to 40 characters | Shown on the first screen and the end screen |
 | `description` | string, optional | 0 to 120 characters | Short note for level authors; not shown in play |
-| `dogs` | integer | 1 to 80 | Dogs to pet; petting all of them wins |
+| `dogs` | integer | 1 to 80, and no more than the listed `areas` can hold (see below) | Dogs to pet; petting all of them wins. The round always starts with exactly this many |
 | `timeLimit` | integer | 30 to 900 seconds | Time before the round is lost |
-| `spread` | number | 0.1 to 1 | How much of the park the dogs cover. Small values keep them close together near the start; 1 uses the whole park |
-| `wanderRadius` | number | 0.5 to 4 meters | How far a free dog may move from where it was placed. Dogs on or inside things stay put |
+| `spread` | number | 0.1 to 1 | How much of the park the dogs cover. Below 0.95 all dogs share one round patch with a radius of about `8 + 30 * spread` meters, picked at random and closer to the start for small values; it grows only if it has too few places. From 0.95 up the whole park is used and every allowed area gets dogs |
+| `wanderRadius` | number | 0.5 to 4 meters | How far a free dog may move from where it was placed. The shipped quests use 0.54, a circle of about 10 square feet. Dogs on top of things stay put; dogs at a tunnel or dog house walk in and out within 0.52 meters of the doorway whatever this value is |
 | `dogSpeed` | number | 0.5 to 2 | Walking and running speed of dogs, and how often they choose to run |
 | `tapsToPet` | integer | 1 to 5 | Clicks, taps or E presses needed while close to a dog to pet it. The shipped quests use 3 |
 | `coins` | integer | 0 to 60 | Coins placed around the dogs' part of the park. About one in four sits up high, so the player jumps or bounces for it |
 | `areas` | array of strings, optional | Non-empty, no repeats, from `meadow`, `grove`, `pond`, `agility`, `trampoline`, `boardwalk`, `rest` | Limits where dogs may be placed. Leave it out to allow the whole park |
 
 No other fields are allowed.
+
+### How many dogs fit
+
+Each area has a fixed set of dog places. The checks and the game's placement both read it from
+`src/layout.js`, so an accepted level can always place all of its dogs.
+
+| Area | Most dogs |
+| --- | --- |
+| `trampoline` | 43 |
+| `pond`, `agility`, `rest`, `grove`, `boardwalk`, `meadow`, or `areas` left out | 80 (the overall limit) |
+
+When `areas` lists several, their places add up. A level over the limit is refused, for example
+`"dogs" is 80 but trampoline can hold at most 43`.
 
 ### Tasks and the payout cap
 
@@ -43,11 +56,11 @@ exceed 1000. `areas` is the number of listed areas, or 7 when `areas` is left ou
 {
   "id": "quest-3",
   "name": "Quest 3: Forty Friends",
-  "description": "Forty dogs across half the park. Keep moving.",
+  "description": "Forty dogs in one wide stretch of the park. Keep moving.",
   "dogs": 40,
-  "timeLimit": 330,
+  "timeLimit": 280,
   "spread": 0.55,
-  "wanderRadius": 1.5,
+  "wanderRadius": 0.54,
   "dogSpeed": 1.2,
   "tapsToPet": 3,
   "coins": 40
@@ -63,7 +76,7 @@ A level that uses only the beach and the boardwalk:
   "dogs": 12,
   "timeLimit": 150,
   "spread": 0.6,
-  "wanderRadius": 2,
+  "wanderRadius": 0.54,
   "dogSpeed": 1,
   "tapsToPet": 3,
   "coins": 25,

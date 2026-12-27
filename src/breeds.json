@@ -1,0 +1,17 @@
+[
+  { "id": "corgi", "name": "Corgi", "size": 0.8, "len": 0.95, "h": 0.4, "leg": 0.18, "colors": [["#d9893b", "#ffffff"], ["#2b2b2b", "#d9893b"]], "pattern": "belly", "ear": "up", "tail": "stub", "snout": 0.16, "pitch": 1.3 },
+  { "id": "labrador", "name": "Labrador", "size": 1.1, "len": 0.95, "h": 0.45, "leg": 0.42, "colors": [["#1f1f1f", "#1f1f1f"], ["#e6c27a", "#e6c27a"], ["#5c3a21", "#5c3a21"]], "pattern": "solid", "ear": "flop", "tail": "long", "snout": 0.2, "pitch": 0.85 },
+  { "id": "dalmatian", "name": "Dalmatian", "size": 1.1, "len": 0.95, "h": 0.42, "leg": 0.48, "colors": [["#f5f5f0", "#1c1c1c"], ["#f5f5f0", "#6b3f22"]], "pattern": "spots", "ear": "flop", "tail": "long", "snout": 0.2, "pitch": 0.9 },
+  { "id": "husky", "name": "Husky", "size": 1.05, "len": 0.95, "h": 0.45, "leg": 0.44, "colors": [["#6d7480", "#ffffff"], ["#3a3a3a", "#ffffff"], ["#b5653a", "#ffffff"]], "pattern": "belly", "ear": "up", "tail": "curl", "snout": 0.2, "pitch": 0.95 },
+  { "id": "poodle", "name": "Poodle", "size": 0.95, "len": 0.8, "h": 0.42, "leg": 0.48, "colors": [["#f3e6cf", "#f3e6cf"], ["#d08a4a", "#d08a4a"], ["#222222", "#222222"]], "pattern": "solid", "ear": "long", "tail": "up", "snout": 0.2, "fluffy": true, "pitch": 1.1 },
+  { "id": "dachshund", "name": "Dachshund", "size": 0.75, "len": 1.25, "h": 0.36, "leg": 0.15, "colors": [["#8a4b22", "#8a4b22"], ["#1c1c1c", "#b5733a"]], "pattern": "mask", "ear": "long", "tail": "long", "snout": 0.24, "pitch": 1.35 },
+  { "id": "beagle", "name": "Beagle", "size": 0.85, "len": 0.9, "h": 0.42, "leg": 0.3, "colors": [["#ffffff", "#2b2b2b"]], "pattern": "tri", "ear": "long", "tail": "up", "snout": 0.18, "pitch": 1.15 },
+  { "id": "shepherd", "name": "Shepherd", "size": 1.15, "len": 1.0, "h": 0.46, "leg": 0.46, "colors": [["#b87a3d", "#222222"]], "pattern": "saddle", "ear": "up", "tail": "long", "snout": 0.24, "pitch": 0.8 },
+  { "id": "pug", "name": "Pug", "size": 0.7, "len": 0.75, "h": 0.45, "leg": 0.22, "colors": [["#d8b98a", "#2a2a2a"], ["#2a2a2a", "#2a2a2a"]], "pattern": "mask", "ear": "flop", "tail": "curl", "snout": 0.06, "pitch": 1.4 },
+  { "id": "great-dane", "name": "Great Dane", "size": 1.5, "len": 0.9, "h": 0.42, "leg": 0.6, "colors": [["#7d8796", "#7d8796"], ["#c9a06a", "#2a2a2a"]], "pattern": "mask", "ear": "flop", "tail": "long", "snout": 0.24, "pitch": 0.6 },
+  { "id": "chihuahua", "name": "Chihuahua", "size": 0.5, "len": 0.75, "h": 0.38, "leg": 0.3, "colors": [["#d9a56a", "#f5e2c4"], ["#2b2b2b", "#d9a56a"]], "pattern": "belly", "ear": "big", "tail": "up", "snout": 0.1, "pitch": 1.8 },
+  { "id": "golden", "name": "Golden Retriever", "size": 1.1, "len": 0.95, "h": 0.46, "leg": 0.42, "colors": [["#e0a84f", "#f2cf8a"]], "pattern": "belly", "ear": "flop", "tail": "long", "snout": 0.2, "fluffy": true, "pitch": 0.85 },
+  { "id": "shiba", "name": "Shiba", "size": 0.85, "len": 0.85, "h": 0.42, "leg": 0.32, "colors": [["#d06a2e", "#faf0e0"]], "pattern": "belly", "ear": "up", "tail": "curl", "snout": 0.16, "pitch": 1.2 },
+  { "id": "mountain-dog", "name": "Mountain Dog", "size": 1.3, "len": 0.95, "h": 0.5, "leg": 0.42, "colors": [["#1e1e1e", "#ffffff"]], "pattern": "tri", "ear": "flop", "tail": "long", "snout": 0.2, "fluffy": true, "pitch": 0.7 },
+  { "id": "spotted-mix", "name": "Spotted Mix", "size": 0.95, "len": 0.9, "h": 0.42, "leg": 0.34, "colors": [["#ffffff", "#8a5a33"], ["#f0e0c8", "#2b2b2b"]], "pattern": "patches", "ear": "flop", "tail": "up", "snout": 0.18, "pitch": 1.05 }
+]

@@ -1,14 +1,16 @@
 // Every sound is synthesized with the Web Audio API. Nothing plays before the first click or key.
+import { load, save } from "./store";
+
 let ctx: AudioContext | null = null;
 let master: GainNode | null = null;
-let muted = localStorage.getItem("ped-muted") === "1";
+let muted = load("ped-muted") === "1";
 
 export function isMuted() {
   return muted;
 }
 export function setMuted(m: boolean) {
   muted = m;
-  localStorage.setItem("ped-muted", m ? "1" : "0");
+  save("ped-muted", m ? "1" : "0");
   if (master) master.gain.value = m ? 0 : 0.5;
 }
 /** Call from a user gesture. */
